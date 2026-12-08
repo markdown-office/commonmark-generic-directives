@@ -4,6 +4,25 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **A container kept the indentation of its body from the blocks inside it.** It stepped
+  past the spaces at the start of every line before looking for its closing fence, so
+  those spaces were gone by the time the blocks inside read the line. A line of code lost
+  its indent, four spaces of indent made a paragraph rather than an indented code block,
+  and a list item's continuation fell out of the item. The fence is now looked for without
+  moving the cursor. A fence indented by four spaces is code, the same rule that keeps
+  `    :::a` from opening a container.
+- **A `:::` in a code fence or an HTML comment closed the container around it.** A container
+  is asked about a line before the blocks inside it are, so a fence that was the content of
+  a code block reached the container first: the code block was cut short, its own closing
+  fence opened a new one, and that one ran to the end of the document. The container now
+  asks the innermost open block whether it takes the line, and closes only when it does
+  not. A comment that ended on an earlier line takes none, so the fence after it still
+  closes the container.
+
 ## [0.4.0] - 2026-11-18
 
 ### Changed

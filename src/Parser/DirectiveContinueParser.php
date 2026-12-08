@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MarkdownOffice\CommonMark\Directive\Parser;
 
+use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
+use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
 use League\CommonMark\Node\Block\AbstractBlock;
 use League\CommonMark\Parser\Block\AbstractBlockContinueParser;
 use League\CommonMark\Parser\Block\BlockContinue;
@@ -61,16 +63,52 @@ final class DirectiveContinueParser extends AbstractBlockContinueParser
             return BlockContinue::none();
         }
 
-        $cursor->advanceToNextNonSpaceOrTab();
-
-        if (
-            \preg_match(DirectiveSyntax::closingPattern($this->colons), $cursor->getRemainder()) === 1
-            && !$this->block->hasOpenNestedContainer()
-        ) {
+        if ($this->isClosingFence($cursor, $activeBlockParser)) {
             return BlockContinue::finished();
         }
 
+        // The cursor stays where the line starts. The body is the author's Markdown as
+        // written, so its indentation is left for the blocks inside to read: a code line, an
+        // indented code block and a list item's continuation all depend on it.
         return BlockContinue::at($cursor);
+    }
+
+    /**
+     * Whether the line closes this container, read without moving the cursor.
+     *
+     * Four spaces of indent make a line code rather than a fence, the same rule that keeps
+     * `    :::a` from opening a container.
+     */
+    private function isClosingFence(Cursor $cursor, BlockContinueParserInterface $activeBlockParser): bool
+    {
+        if ($cursor->isIndented() || $this->block->hasOpenNestedContainer()) {
+            return false;
+        }
+
+        $line = \ltrim($cursor->getRemainder(), " \t");
+
+        return \preg_match(DirectiveSyntax::closingPattern($this->colons), $line) === 1
+            && !self::isTakenByRawBlock($cursor, $activeBlockParser);
+    }
+
+    /**
+     * Whether the line belongs to a fenced code block or an HTML block open in the body.
+     *
+     * A container is asked about a line before the blocks inside it are, so without this a
+     * `:::` written in a code fence or an HTML comment would close the container from
+     * inside them. The innermost open block is asked, on a copy of the cursor, whether it
+     * takes the line: a fence takes every line up to its own closing fence, and an HTML
+     * comment that ended on an earlier line takes none.
+     */
+    private static function isTakenByRawBlock(Cursor $cursor, BlockContinueParserInterface $activeBlockParser): bool
+    {
+        $block = $activeBlockParser->getBlock();
+
+        if (!$block instanceof FencedCode && !$block instanceof HtmlBlock) {
+            return false;
+        }
+
+        return $activeBlockParser->tryContinue(clone $cursor, $activeBlockParser) !== null;
     }
 
     public function closeBlock(): void
