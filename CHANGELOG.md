@@ -8,6 +8,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- The minimum version of `league/commonmark` is now 2.10.15. PHP 8.2 remains supported.
 - **Breaking change.** Inline directives require brackets around the label, even when
   the label is empty. This keeps `:D`, `:p` and words such as `:this` in ordinary text
   and out of the directive registry. To keep an inline directive, change `:icon` to
