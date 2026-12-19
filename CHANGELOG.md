@@ -6,8 +6,21 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The minimum version of `league/commonmark` is now 2.10.15. PHP 8.2 remains supported.
+- **Breaking change.** Inline directives require brackets around the label, even when
+  the label is empty. This keeps `:D`, `:p` and words such as `:this` in ordinary text
+  and out of the directive registry. To keep an inline directive, change `:icon` to
+  `:icon[]`, `:icon{size=2}` to `:icon[]{size=2}` and `:badge.red` to `:badge[].red`.
+  Leaf directives such as `::toc` and container directives keep their existing syntax.
+  [#13](https://github.com/markdown-office/commonmark-generic-directives/issues/13)
+- `DirectiveInline::__toString()` now writes the brackets for an empty label, so that
+  parsing the result produces a directive again.
+
 ### Fixed
 
+- The label in `:count[0]` now survives both `getLabel()` and conversion back to Markdown.
 - **A container kept the indentation of its body from the blocks inside it.** It stepped
   past the spaces at the start of every line before looking for its closing fence, so
   those spaces were gone by the time the blocks inside read the line. A line of code lost

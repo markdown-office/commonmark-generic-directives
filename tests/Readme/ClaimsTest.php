@@ -99,8 +99,8 @@ describe('the attribute forms the README lists', function () {
     });
 
     it('treats the bare shorthand as the same thing it prints', function () {
-        $inBraces = directive(parse('A :t{#lead .terse} b'), 't')->getAttributes()->toArray();
-        $bare = directive(parse('A :t#lead.terse b'), 't')->getAttributes()->toArray();
+        $inBraces = directive(parse('A :t[]{#lead .terse} b'), 't')->getAttributes()->toArray();
+        $bare = directive(parse('A :t[]#lead.terse b'), 't')->getAttributes()->toArray();
 
         expect($bare)->toBe($inBraces);
     });
@@ -198,11 +198,14 @@ describe('the things the README says are not directives', function () {
 
 describe('the HTML claims the README makes', function () {
     it('writes the attributes under the name the author gave them', function () {
-        expect(render('A :t{type=info} b'))->toContain('type="info"');
+        expect(render('A :t[]{type=info} b'))->toContain('type="info"');
     });
 
     it('refuses an event handler, so it cannot become a script', function () {
-        expect(render('A :t{onclick="x()"} b'))->not->toContain('onclick');
+        $html = render('A :t[]{onclick="x()"} b');
+
+        expect($html)->toContain('data-directive="t"')
+            ->and($html)->not->toContain('onclick');
     });
 
     it('drops an attribute that would land on data-directive', function () {
@@ -245,7 +248,7 @@ describe('the gates the README quotes', function () use ($readme) {
 
 describe('the README extractor', function () use ($readme) {
     it('finds the paired examples it claims to find', function () use ($readme) {
-        expect(Readme::examples($readme))->toHaveCount(7);
+        expect(Readme::examples($readme))->toHaveCount(8);
     });
 
     it('reads the naming a fence asks for', function () {

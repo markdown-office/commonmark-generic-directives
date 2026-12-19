@@ -248,10 +248,8 @@ describe('the boundaries the inline parser refuses to cross', function () {
         expect(render('1:badge[X]'))->not->toContain('data-directive');
     });
 
-    it('does not match directly after a closing bracket', function () {
-        // A link or emphasis ends in a non-word character, and `:badge[x]` straight after
-        // one is punctuation rather than a directive.
-        expect(render('**:bold**[X] :badge[Y]'))->toContain('data-directive="badge"');
+    it('matches directly after a closing bracket', function () {
+        expect(render('text ]:badge[Y]'))->toContain('data-directive="badge"');
     });
 });
 
@@ -287,14 +285,14 @@ describe('constructing attributes directly', function () {
 });
 
 describe('a directive with nothing in it', function () {
-    it('renders an inline one with no label and no attributes', function () {
-        expect(render('A :b c'))->toContain('<span data-directive="b"></span>');
+    it('renders an inline one with an empty label and no attributes', function () {
+        expect(render('A :b[] c'))->toContain('<span data-directive="b"></span>');
     });
 
-    it('writes itself back to source with neither', function () {
-        $found = directive(parse('A :b c'), 'b');
+    it('keeps the empty brackets when written back to source', function () {
+        $found = directive(parse('A :b[] c'), 'b');
 
-        expect((string) $found)->toBe(':b')
+        expect((string) $found)->toBe(':b[]')
             ->and($found)->toBeInstanceOf(DirectiveInline::class);
     });
 });

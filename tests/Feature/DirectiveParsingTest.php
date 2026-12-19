@@ -168,6 +168,17 @@ describe('colons at the end of the opening line', function () {
 });
 
 describe('a leaf directive', function () {
+    it('keeps bare names as leaf directives at the start of a line', function () {
+        foreach (['toc', 'column', 'click', 'pagebreak'] as $name) {
+            $found = directive(parse('::' . $name), $name);
+
+            expect($found)->toBeInstanceOf(DirectiveBlock::class)
+                ->and($found->getType())->toBe(DirectiveType::Leaf)
+                ->and($found->getLabel())->toBeNull()
+                ->and($found->getAttributes())->toHaveCount(0);
+        }
+    });
+
     it('is recognised as a block', function () {
         $found = directive(parse('::image{src="a.png"}'), 'image');
 
@@ -221,10 +232,10 @@ describe('a text directive', function () {
         expect(hasDirective(parse(":::col\n- item :badge[X]\n:::"), 'badge'))->toBeTrue();
     });
 
-    it('works without a label', function () {
-        $found = directive(parse('A :icon{size=2} here'), 'icon');
+    it('works with an empty label', function () {
+        $found = directive(parse('A :icon[]{size=2} here'), 'icon');
 
-        expect($found->getLabel())->toBeNull()
+        expect($found->children())->toBeEmpty()
             ->and($found->getAttributes()->getInt('size'))->toBe(2);
     });
 
@@ -233,7 +244,7 @@ describe('a text directive', function () {
     });
 
     it('keeps a bare attribute as true', function () {
-        expect(directive(parse('A :flag{focus} here'), 'flag')->getAttributes()->getBool('focus'))->toBeTrue();
+        expect(directive(parse('A :flag[]{focus} here'), 'flag')->getAttributes()->getBool('focus'))->toBeTrue();
     });
 
     it('reads the shorthand forms', function () {
@@ -270,8 +281,7 @@ describe('the label of a text directive', function () {
     });
 
     it('takes a directive written in a label for content', function () {
-        // A directive written there could carry no label of its own and would draw as an
-        // empty span. It is a word the author wrote.
+        // A colon and name without brackets remain text inside the label as well.
         $found = directive(parse('Ship it :badge[see :other] today.'), 'badge');
 
         expect(textOf($found))->toBe('see :other')
@@ -308,10 +318,27 @@ describe('what is deliberately not a directive', function () {
         expect(trim(render('Note: this is prose.')))->toBe('<p>Note: this is prose.</p>');
     });
 
+    it('leaves bare names, attributes and shorthands as prose even with a registry', function () {
+        $source = 'for exemple :this or that :D :p :icon{size=2} :icon.red :icon#lead';
+        $registry = new DirectiveRegistry(['D', 'this', 'p', 'icon']);
+
+        expect(render($source))->toBe('<p>' . $source . "</p>\n")
+            ->and(render($source, $registry))->toBe('<p>' . $source . "</p>\n")
+            ->and(directives(parse($source, $registry)))->toBeEmpty()
+            ->and(render(':unknown{x=1}', $registry))->toBe("<p>:unknown{x=1}</p>\n");
+    });
+
+    it('leaves an incomplete label alone', function () {
+        foreach ([':icon[', ':icon[open', ':icon[open{size=2}', ':icon[bad[more]'] as $source) {
+            expect(directives(parse($source)))->toBeEmpty()
+                ->and(render($source))->toBe('<p>' . $source . "</p>\n");
+        }
+    });
+
     it('leaves a colon before a space alone even with no word in front of it', function () {
         // The space is the rule, not the word in front of it: this is the case only the
         // space can reject, which is why a block directive may have one and this may not.
-        expect(render(': note here'))->not->toContain('data-directive');
+        expect(render(': note[here]'))->not->toContain('data-directive');
     });
 
     it('leaves a colon between digits alone', function () {
@@ -319,7 +346,7 @@ describe('what is deliberately not a directive', function () {
     });
 
     it('leaves a word before the colon alone', function () {
-        expect(render('See status:error for details.'))->not->toContain('data-directive');
+        expect(render('See status:error[x] for details.'))->not->toContain('data-directive');
     });
 
     it('leaves a fence tail in a paragraph alone', function () {
@@ -376,6 +403,10 @@ describe('a registry that knows the names', function () {
         render('a :wat[x] b', new DirectiveRegistry(['col']));
     })->throws(UnknownDirective::class, 'Unknown text directive "wat"');
 
+    it('rejects an unregistered empty-label text directive', function () {
+        render('a :icon[]{size=2} b', new DirectiveRegistry(['col']));
+    })->throws(UnknownDirective::class, 'Unknown text directive "icon"');
+
     it('rejects a name registered only for another shape', function () {
         render(":::badge\n:::\n", new DirectiveRegistry(['badge:text']));
     })->throws(UnknownDirective::class, 'Unknown container directive "badge"');
@@ -415,6 +446,25 @@ describe('the AST the parsers build', function () {
     it('writes a text directive back to source', function () {
         expect((string) directive(parse('A :badge[X]{type=ok} b'), 'badge'))
             ->toBe(':badge[X]{type="ok"}');
+    });
+
+    it('writes empty labels explicitly when a text directive is read back', function () {
+        foreach ([':icon[]' => ':icon[]', ':icon[]{size=2}' => ':icon[]{size="2"}'] as $source => $written) {
+            $found = directive(parse('A ' . $source . ' b'), 'icon');
+
+            expect($found)->toBeInstanceOf(DirectiveInline::class)
+                ->and($found->getLabel())->toBeNull()
+                ->and((string) $found)->toBe($written)
+                ->and((string) directive(parse('A ' . (string) $found . ' b'), 'icon'))->toBe($written);
+        }
+    });
+
+    it('retains a label consisting of zero', function () {
+        $found = directive(parse('A :badge[0] b'), 'badge');
+
+        expect($found->getLabel())->toBe('0')
+            ->and(textOf($found))->toBe('0')
+            ->and((string) $found)->toBe(':badge[0]');
     });
 
     it('gives a container no label', function () {

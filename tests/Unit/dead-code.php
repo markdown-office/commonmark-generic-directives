@@ -110,7 +110,7 @@ it('takes the same name in the block and the inline form', function () {
     foreach (['note', 'Note', 'NOTE', 'col-2'] as $name) {
         $block = DirectiveSyntax::matchBlock('::' . $name);
 
-        expect(\preg_match(DirectiveSyntax::INLINE_PATTERN, ':' . $name, $matches))->toBe(1)
+        expect(\preg_match(DirectiveSyntax::INLINE_PATTERN, ':' . $name . '[]', $matches))->toBe(1)
             ->and($matches[1] ?? null)->toBe($block[2] ?? null);
     }
 });

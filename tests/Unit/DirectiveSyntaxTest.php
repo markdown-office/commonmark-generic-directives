@@ -5,6 +5,20 @@ declare(strict_types=1);
 use MarkdownOffice\CommonMark\Directive\Directive\DirectiveSyntax;
 use MarkdownOffice\CommonMark\Directive\DirectiveType;
 
+describe('the inline pattern', function () {
+    it('requires a complete bracketed label even when attributes are present', function () {
+        $pattern = '/\A' . DirectiveSyntax::INLINE_BODY . '\z/';
+
+        foreach ([':D', ':this', ':p', ':icon{size=2}', ':icon.red', ':icon[', ':icon[open'] as $source) {
+            expect(\preg_match($pattern, $source))->toBe(0);
+        }
+
+        foreach ([':icon[]', ':icon[]{size=2}', ':icon[0]', ':icon[]#lead.red'] as $source) {
+            expect(\preg_match($pattern, $source))->toBe(1);
+        }
+    });
+});
+
 describe('the block pattern', function () {
     it('matches a container', function () {
         $match = blockMatch(':::callout');

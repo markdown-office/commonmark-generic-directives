@@ -293,7 +293,7 @@ describe('the shape of what was built', function () {
             ->and(textOf($found))->toBe('X');
     });
 
-    it('has no text child when there is no label', function () {
-        expect(directive(parse('A :icon{x=1} b'), 'icon')->children())->toBeEmpty();
+    it('has no text child when the label is empty', function () {
+        expect(directive(parse('A :icon[]{x=1} b'), 'icon')->children())->toBeEmpty();
     });
 });

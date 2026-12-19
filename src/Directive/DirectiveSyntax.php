@@ -9,10 +9,8 @@ use MarkdownOffice\CommonMark\Directive\DirectiveType;
 /**
  * The one place the directive grammar is written down as a pattern.
  *
- * The block and the inline parser both need "colons, then a name, then an optional label,
- * then optional shorthands, then optional attributes", and the two must never come to accept
- * different names. What the RFC allows a block directive and not an inline one is written
- * here as well — see {@see self::INLINE_BODY}, which is where the differences are argued.
+ * Both parsers share names, labels, shorthands and attributes. A text directive requires
+ * a bracketed label, while a block directive may omit it. See {@see self::INLINE_BODY}.
  */
 final class DirectiveSyntax
 {
@@ -32,10 +30,13 @@ final class DirectiveSyntax
     public const ATTRIBUTES = '(\{(?:[^{}"\']|"[^"]*"|\'[^\']*\')*\})?';
 
     /**
-     * A label. Brackets do not nest, so a `[` inside a label has no closing partner and
-     * the directive is left as literal text — which is the recoverable outcome.
+     * A bracketed label. Brackets do not nest, so an opening bracket inside a label
+     * prevents the directive from matching.
      */
-    public const LABEL = '(?:\[([^\]\[]*)\])?';
+    private const INLINE_LABEL = '\[([^\]\[]*)\]';
+
+    /** An optional label for block directives. */
+    public const LABEL = '(?:' . self::INLINE_LABEL . ')?';
 
     /**
      * A run of bare shorthands.
@@ -55,18 +56,14 @@ final class DirectiveSyntax
      * `(?!:)` keeps `::` out. A leaf directive written on its own line is a block, and
      * matching it here as well would let the two parsers disagree about three characters.
      *
-     * The name is required and nothing may separate it from its colon, where the block form
-     * lets the RFC's spaces be interspersed: an inline directive sits inside prose, where `: `
-     * is how a sentence introduces one — `Note: prose` — and a space that made every such
-     * line a directive would cost far more than the block form's tolerance earns. A block
-     * directive has no such exposure, since a line beginning with two colons means nothing
-     * else.
+     * The name and its bracketed label are required. An empty label is valid, including
+     * when the directive carries shorthands or attributes. Without brackets, prose such
+     * as `:D` or `:icon{size=2}` remains text.
      *
-     * A name is the only thing the inline form has, which is also why it cannot have the
-     * block form's other two tolerances: there is nowhere for a container's body or for
-     * `:::: SPOILER :::::` to be written.
+     * The colon, name and label must be adjacent. Only block directives allow spaces
+     * between their parts.
      */
-    public const INLINE_BODY = ':(?!:)(' . self::NAME . ')' . self::LABEL . self::SHORTHAND . self::ATTRIBUTES;
+    public const INLINE_BODY = ':(?!:)(' . self::NAME . ')' . self::INLINE_LABEL . self::SHORTHAND . self::ATTRIBUTES;
 
     /** The whole of a text directive. */
     public const INLINE_PATTERN = '/' . self::INLINE_BODY . '/';
