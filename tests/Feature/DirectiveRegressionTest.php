@@ -53,6 +53,135 @@ describe('a container does eat the lines it should', function () {
     });
 });
 
+describe('a container keeps the indentation of its body', function () {
+    // The body is the author's Markdown as written. A container that steps past the spaces
+    // at the start of each line takes them from the blocks inside, and every block that
+    // reads indentation then reads something else.
+    it('keeps the indentation of a line of code', function () {
+        expect(render(":::a\n```\nif x:\n    y\n```\n:::"))
+            ->toContain("<pre><code>if x:\n    y\n</code></pre>");
+    });
+
+    it('reads four spaces of indent as an indented code block', function () {
+        expect(trim(render(":::a\n    code\n:::")))
+            ->toBe('<div data-directive="a"><pre><code>code' . "\n" . '</code></pre></div>');
+    });
+
+    it('keeps the continuation of a list item in the item', function () {
+        expect(render(":::a\n- one\n\n  two\n:::"))
+            ->toContain("<li>\n<p>one</p>\n<p>two</p>\n</li>");
+    });
+
+    it('keeps the inner list under its parent item', function () {
+        expect(render(":::note\n- a\n  - b\n:::"))
+            ->toContain("<li>a\n<ul>\n<li>b</li>\n</ul>\n</li>");
+    });
+
+    it('reads an indented fence as code rather than as its closing fence', function () {
+        expect(trim(render(":::a\n    :::\n:::")))
+            ->toBe('<div data-directive="a"><pre><code>:::' . "\n" . '</code></pre></div>');
+    });
+
+    it('still closes on a fence indented by up to three spaces', function () {
+        expect(trim(render(":::a\nin\n   :::\nout")))->toEndWith('<p>out</p>');
+    });
+
+    it('measures a closing fence from the list content column', function (string $body) {
+        $html = trim(render(":::note\n{$body}\nAfter"));
+
+        expect($html)->toEndWith("</ul></div>\n<p>After</p>")
+            ->and($html)->not->toContain(':::');
+    })->with([
+        'two columns past the bullet content' => "- a\n    :::",
+        'three columns past the bullet content' => "- a\n     :::",
+        'a tab advances to column four' => "- a\n\t:::",
+        'an indented bullet' => "  - a\n       :::",
+        'both list items continue' => "- a\n  - b\n       :::",
+        'only the outer item continues' => "- a\n  100. b\n    :::",
+        'the quote inside the item ends' => "- > a\n    :::",
+        'the item itself is active' => "-\n    :::",
+    ]);
+
+    it('keeps four columns of extra indentation as code in a list item', function () {
+        expect(trim(render(":::note\n- a\n\n      :::\n:::\nAfter")))
+            ->toContain("<pre><code>:::\n</code></pre>")
+            ->toEndWith("</div>\n<p>After</p>");
+    });
+
+    it('does not count the indentation of an item inside a quote that ended', function () {
+        expect(trim(render(":::note\n> - a\n    :::\n:::\nAfter")))
+            ->toContain("<li>a\n:::</li>")
+            ->toEndWith("</blockquote></div>\n<p>After</p>");
+    });
+
+    it('does not subtract the width of an item the fence cannot reach', function () {
+        expect(trim(render(":::note\n100. a\n\n    :::\n:::\nAfter")))
+            ->toContain("<pre><code>:::\n</code></pre>")
+            ->toEndWith("</div>\n<p>After</p>");
+    });
+});
+
+describe('a fence written in a code block or an HTML block is theirs', function () {
+    // A container is asked about each line before the blocks inside it are, so a `:::`
+    // that is the content of a code fence or an HTML comment reached the container first
+    // and closed it from inside them.
+    it('leaves a fence in a code block to the code block', function () {
+        expect(trim(render(":::a\n````\n:::\n````\n:::\nafter")))->toBe(
+            '<div data-directive="a"><pre><code>:::' . "\n" . '</code></pre></div>' . "\n"
+            . '<p>after</p>'
+        );
+    });
+
+    it('leaves a fence in an HTML comment to the comment', function () {
+        expect(trim(render(":::a\n<!--\n:::\n-->\n:::\nafter")))->toBe(
+            '<div data-directive="a"><!--' . "\n" . ':::' . "\n" . '--></div>' . "\n"
+            . '<p>after</p>'
+        );
+    });
+
+    it('closes on the fence after an HTML comment that has ended', function () {
+        expect(trim(render(":::a\n<!-- note -->\n:::\nafter")))->toBe(
+            '<div data-directive="a"><!-- note --></div>' . "\n" . '<p>after</p>'
+        );
+    });
+
+    it('closes on the fence after a code block that has ended', function () {
+        expect(trim(render(":::a\n```\nx\n```\n:::\nafter")))->toEndWith('<p>after</p>');
+    });
+});
+
+describe('a raw block ends with the quote or list item that contains it', function () {
+    it('closes the directive when the fence is outside the raw block', function (string $body) {
+        $html = trim(render(":::note\n{$body}\n\nOutside"));
+
+        expect($html)->toEndWith("</div>\n<p>Outside</p>")
+            ->and($html)->not->toContain(':::');
+    })->with([
+        'HTML in a quote' => "> <div>Hello</div>\n:::",
+        'HTML in a list item' => "- <div>Hello</div>\n:::",
+        'code in a quote' => "> ~~~\n> x\n:::",
+        'code in a list item' => "- ~~~\n  x\n:::",
+        'one column short of an ordered item' => "1. ~~~\n   x\n  :::",
+        'an indented list marker' => " - ~~~\n   x\n  :::",
+        'only the outer item continues' => "- outer\n  - ~~~\n    x\n  :::",
+    ]);
+
+    it('keeps a literal fence when the list item continues', function (string $item, string $indent) {
+        expect(trim(render(":::note\n{$item}~~~\n{$indent}:::\n{$indent}~~~\n:::\nOutside")))
+            ->toContain("<pre><code>:::\n</code></pre>")
+            ->toEndWith("</div>\n<p>Outside</p>");
+    })->with([
+        'bullet' => ['- ', '  '],
+        'number' => ['1. ', '   '],
+    ]);
+
+    it('only checks ancestors inside the directive', function () {
+        expect(trim(render("> :::note\n> ~~~\n> :::\n> ~~~\n> :::\n\nOutside")))
+            ->toContain("<pre><code>:::\n</code></pre></div>")
+            ->toEndWith("</blockquote>\n<p>Outside</p>");
+    });
+});
+
 describe('a container leaves the document alone after it closes', function () {
     it('closes the last container without eating what follows', function () {
         $document = parse(":::a\nin\n:::\nafter");
