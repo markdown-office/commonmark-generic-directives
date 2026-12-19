@@ -87,13 +87,28 @@ $environment->addRenderer(DirectiveBlock::class, new CalloutRenderer(), 10);
 
 | Shape | Written | Contains | Name |
 |---|---|---|---|
-| Text | `:name[label]{attrs}` | nothing — it sits in a paragraph | `DirectiveInline` |
+| Text | `:name[label]{attrs}` | inline Markdown | `DirectiveInline` |
 | Leaf | `::name[label]{attrs}` | nothing — it is one line | `DirectiveBlock` |
 | Container | `:::name{attrs}` … `:::` | any Markdown | `DirectiveBlock` |
 
-The colon count is the whole difference. A container opens with three or more colons and
-closes on a line of **at least as many**, so a body can show a nested three-colon
-container by opening its own with four.
+**One colon requires brackets.** Write `:icon[]{size=2}` for an inline directive with
+attributes and an empty label. Without the brackets, `:icon{size=2}` stays in the text,
+just like `:D` or `:this`. Two colons introduce a leaf directive on its own line, where
+the label is optional. A bare `::toc` is enough.
+
+```markdown
+Hello :D :icon[]{size=2}
+
+::toc
+```
+
+```html
+<p>Hello :D <span data-directive="icon" size="2"></span></p>
+<div data-directive="toc"></div>
+```
+
+A container opens with three or more colons and closes on a line of **at least as many**.
+Open with four to show a three-colon container inside it.
 
 ```markdown
 :::col{width=50%}
@@ -168,12 +183,9 @@ elements to be interpreted and then printed in one way or another". The string t
 wrote is kept beside the parsed form, so `getLabel()` answers with the string and the
 children are the markup.
 
-A label holds no brackets, and that is what it comes to:
-
-- **A link.** Not one in the bracket form: a label that holds a bracket is not a label at
-  all, so the directive ends at its name and `[text](url)` is written as ordinary Markdown.
-- **A directive.** A directive written in a label could carry no label of its own:
-  `:badge[see :other]` is the text "see :other".
+Brackets do not nest. In `:badge[see [text](url)]`, the outer `:badge` stays in the
+text and CommonMark can still read the link. In `:badge[see :other]`, the label reads
+“see :other” because `:other` has no brackets.
 
 Raw HTML in a label is written as the text it is. A label is Markdown, and the package does
 not let an author's text become markup in one. An autolink is Markdown and stays the link it
@@ -192,8 +204,9 @@ content: one is the alternative text of a picture and the other a title.
 {#lead .terse}           # sets id, . appends to class
 ```
 
-`#id` and `.class` may also be written bare after the name — `:::note#lead.terse` means
-the same thing — and several `.class` entries accumulate rather than replace each other.
+You can also put `#id` and `.class` directly after the label, as in `:badge[]#lead.terse`,
+or after the name of a block without a label, as in `:::note#lead.terse`. Several
+`.class` entries accumulate.
 
 Values are read with typed accessors rather than by hand:
 
@@ -230,8 +243,9 @@ Use strict mode when a machine writes the Markdown. The alternative to an error 
 document that renders without the block it asked for and says nothing about why — which is
 the worst outcome available, because nothing in the output looks wrong.
 
-A bare name allows every shape; `name:type` allows one. Names match case-insensitively,
-because a document cannot be asked to care about case.
+In the registry, a bare name allows every shape and `name:type` allows one. Names match
+case-insensitively. Registration only checks directives that match the syntax. Even with
+`badge:text` registered, `:badge` stays in the text and `:badge[]` is a directive.
 
 ## The AST
 
@@ -244,7 +258,8 @@ $node->isContainer();    // bool
 (string) $node;          // back to source form
 ```
 
-`__toString()` round-trips: `::image[Chart]{src="a.png"}` in, the same string out.
+`__toString()` writes source syntax. An empty inline label gives `null` from
+`getLabel()` and keeps its brackets when written back as `:icon[]`.
 
 ## What is deliberately not a directive
 

@@ -11,14 +11,13 @@ use MarkdownOffice\CommonMark\Directive\DirectiveType;
 use Stringable;
 
 /**
- * A `:text` directive sitting inside a paragraph.
+ * A `:text[label]` directive sitting inside a paragraph.
  *
- * The label is carried twice: as the string the author wrote between the brackets, and as
- * the inline Markdown it is parsed into. {@see self::getLabel()} is the string and the
- * children are the parsed form.
+ * The parser keeps the source label in {@see self::getLabel()} and its inline Markdown
+ * in the children. An empty label has no children and returns null. Its brackets are
+ * required even then, so {@see self::__toString()} always writes them.
  *
- * A node built by hand keeps its label as text; the parser is what parses it — see
- * {@see DirectiveInlineParser}.
+ * A node built by hand keeps its label as text until the parser supplies the children.
  */
 final class DirectiveInline extends AbstractInline implements Stringable
 {
@@ -69,7 +68,7 @@ final class DirectiveInline extends AbstractInline implements Stringable
 
     public function __toString(): string
     {
-        $label = $this->label === null || $this->label === '' ? '' : '[' . $this->label . ']';
+        $label = '[' . ($this->label ?? '') . ']';
 
         return ':' . $this->name . $label . $this->attributes;
     }

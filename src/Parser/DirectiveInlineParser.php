@@ -21,7 +21,7 @@ use MarkdownOffice\CommonMark\Directive\DirectiveType;
 use MarkdownOffice\CommonMark\Directive\Node\DirectiveInline;
 
 /**
- * Recognises `:name[label]{attrs}` inside a paragraph.
+ * Recognises `:name[label]{attrs}` inside a paragraph. The label is required and may be empty.
  *
  * The label is parsed as inline Markdown, so `:badge[**Ship it**]` carries a bold run and
  * not four asterisks. The RFC says the content of an inline directive "may be further inline
@@ -45,15 +45,6 @@ final class DirectiveInlineParser implements InlineParserInterface, EnvironmentA
      * registered is never asked to parse.
      */
     private EnvironmentInterface $environment;
-
-    /**
-     * Whether a label is being parsed right now.
-     *
-     * A directive written in a label is content rather than a directive: it could carry no
-     * label of its own and would render as an empty span, and the registry would be asked
-     * about a name the author wrote as prose.
-     */
-    private bool $parsingLabel = false;
 
     public function __construct(private readonly ?DirectiveRegistry $registry = null)
     {
@@ -89,58 +80,39 @@ final class DirectiveInlineParser implements InlineParserInterface, EnvironmentA
 
         $cursor->advanceBy($inlineContext->getFullMatchLength());
 
-        $node = new DirectiveInline($name, DirectiveSyntax::attributes($braces ?: null, $shorthand), $label ?: null);
+        $node = new DirectiveInline(
+            $name,
+            DirectiveSyntax::attributes($braces ?: null, $shorthand),
+            $label === '' ? null : $label,
+        );
 
         $inlineContext->getContainer()->appendChild($node);
 
-        if ($label !== null && $label !== '') {
+        if ($label !== '') {
             $this->parseLabel($node, $label, $inlineContext);
         }
 
         return true;
     }
 
-    /**
-     * The three cases in which what looks like a directive is not one.
-     *
-     * Each is a reason of its own, so they are named rather than folded into one
-     * condition.
-     */
+    /** A text directive cannot start inside a word or partway through a block fence. */
     private function refusesTheMatch(InlineParserContext $inlineContext): bool
     {
-        $cursor = $inlineContext->getCursor();
-
-        // A directive inside a label is content, not a directive.
-        $inLabel = $this->parsingLabel;
-
-        // `word:name[...]` is prose, not a directive. Without this, a URL fragment or a
-        // `status:error` in a sentence would become a node.
-        $previous = $cursor->peek(-1);
+        $previous = $inlineContext->getCursor()->peek(-1);
         $afterWord = $previous !== null && \preg_match('/\w/', $previous) === 1;
 
-        // The tail of a leaf or container fence that leaked into a paragraph is not a text
-        // directive; `::` belongs to the block parser. `(?!\:)` in `INLINE_BODY` has already
-        // refused the first colon of a pair, so this has to refuse the second — and the cursor
-        // sits on the colon being matched, which is what `peek(-1)` reads. One further back is
-        // the colon before a space, which refused `Note: :badge[x]`: prose, on its way in.
-        $afterColon = $cursor->peek(-1) === ':';
-
-        return $inLabel || $afterWord || $afterColon;
+        // INLINE_BODY skips the first colon of a pair. Refuse the second one here.
+        return $afterWord || $previous === ':';
     }
 
     private function parseLabel(DirectiveInline $node, string $label, InlineParserContext $inlineContext): void
     {
         $paragraph = new Paragraph();
 
-        $this->parsingLabel = true;
-
-        try {
-            // The document's reference map, so that a label is parsed in the document it
-            // was written in.
-            (new InlineParserEngine($this->environment, $inlineContext->getReferenceMap()))->parse($label, $paragraph);
-        } finally {
-            $this->parsingLabel = false;
-        }
+        // The document's reference map, so that a label is parsed in the document it
+        // was written in. Labels cannot contain brackets, so they cannot contain
+        // another text directive.
+        (new InlineParserEngine($this->environment, $inlineContext->getReferenceMap()))->parse($label, $paragraph);
 
         $this->writeHtmlAsText($paragraph);
 
