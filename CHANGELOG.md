@@ -4,7 +4,7 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this package adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-19
 
 ### Changed
 
@@ -169,3 +169,4 @@ All notable changes to this package are documented here. The format follows
 [0.3.0]: https://github.com/markdown-office/commonmark-generic-directives/releases/tag/v0.3.0
 [0.3.1]: https://github.com/markdown-office/commonmark-generic-directives/releases/tag/v0.3.1
 [0.4.0]: https://github.com/markdown-office/commonmark-generic-directives/releases/tag/v0.4.0
+[0.5.0]: https://github.com/markdown-office/commonmark-generic-directives/releases/tag/v0.5.0
